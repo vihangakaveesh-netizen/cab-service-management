@@ -1,0 +1,6 @@
+/target/
+nbactions.xml
+.idea/
+*.iml
+.vscode/
+*.log
