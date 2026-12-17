@@ -1,0 +1,33 @@
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-admin}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-cabservice}
+    ports:
+      - "3306:3306"
+    volumes:
+      - cab_mysql:/var/lib/mysql
+      - ./db.txt:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE:-cabservice}?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-admin}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  cab_mysql:

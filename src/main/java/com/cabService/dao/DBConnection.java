@@ -9,9 +9,14 @@ import java.sql.SQLException;
 
 
 public class DBConnection {
-     private static final String URL = "jdbc:mysql://localhost:3306/cabservice";
-    private static final String USER = "root";
-    private static final String PASSWORD = "admin";
+    private static final String URL = envOrDefault("DB_URL", "jdbc:mysql://localhost:3306/cabservice");
+    private static final String USER = envOrDefault("DB_USER", "root");
+    private static final String PASSWORD = envOrDefault("DB_PASSWORD", "admin");
+
+    private static String envOrDefault(String key, String fallback) {
+        String val = System.getenv(key);
+        return (val != null && !val.isBlank()) ? val : fallback;
+    }
     
     private static Connection connection = null;
 
