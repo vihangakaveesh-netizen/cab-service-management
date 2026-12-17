@@ -5,7 +5,7 @@ RUN mvn -B dependency:go-offline
 COPY src ./src
 RUN mvn -B test package
 
-FROM tomcat:10.1-jdk17-temurin
+FROM tomcat:11.0-jdk17-temurin
 RUN rm -rf /usr/local/tomcat/webapps/*
 COPY --from=builder /build/target/*.war /usr/local/tomcat/webapps/ROOT.war
 
