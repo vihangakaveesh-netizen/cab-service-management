@@ -1,0 +1,187 @@
+{
+  "info": {
+    "name": "Cab Service - REST + SOAP",
+    "description": "Smoke and contract tests for the Cab Service Java backend (REST JSON + SOAP 1.1/WSDL). Set the baseUrl variable (default http://localhost:8080). If deployed under a context path, include it, e.g. http://localhost:8080/cabService.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "GET /health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('status field is ok', function () { pm.expect(pm.response.json().status).to.eql('ok'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+      }
+    },
+    {
+      "name": "GET /api/v1/metrics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('has JVM telemetry', function () {",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.service).to.eql('cab-service');",
+              "  pm.expect(j).to.have.property('uptimeMs');",
+              "  pm.expect(j).to.have.property('heapUsedMb');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/v1/metrics", "host": ["{{baseUrl}}"], "path": ["api", "v1", "metrics"] }
+      }
+    },
+    {
+      "name": "REST fare quote (Car, 12.5 km, off-peak)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('JSON content type', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); });",
+              "pm.test('fare = (250 + 12.5*115) = 1687.50 LKR', function () {",
+              "  var j = pm.response.json();",
+              "  pm.expect(j.vehicleType).to.eql('Car');",
+              "  pm.expect(j.peakHours).to.eql(false);",
+              "  pm.expect(j.totalFareLkr).to.eql(1687.5);",
+              "  pm.expect(j.currency).to.eql('LKR');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fare?vehicleType=Car&distanceKm=12.5&peak=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "fare"],
+          "query": [
+            { "key": "vehicleType", "value": "Car" },
+            { "key": "distanceKm", "value": "12.5" },
+            { "key": "peak", "value": "false" }
+          ]
+        },
+        "description": "The REST fare endpoint is implemented as GET with query parameters."
+      }
+    },
+    {
+      "name": "REST fare quote rejects unsupported vehicle (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('error message present', function () { pm.expect(pm.response.json()).to.have.property('error'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/fare?vehicleType=Spaceship&distanceKm=5",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "fare"],
+          "query": [
+            { "key": "vehicleType", "value": "Spaceship" },
+            { "key": "distanceKm", "value": "5" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /soap/fare?wsdl",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('XML content type', function () { pm.expect(pm.response.headers.get('Content-Type')).to.include('xml'); });",
+              "pm.test('WSDL describes CabFareService', function () {",
+              "  var body = pm.response.text();",
+              "  pm.expect(body).to.include('<definitions');",
+              "  pm.expect(body).to.include('CabFareService');",
+              "  pm.expect(body).to.include('GetFareQuote');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/soap/fare?wsdl",
+          "host": ["{{baseUrl}}"],
+          "path": ["soap", "fare"],
+          "query": [ { "key": "wsdl", "value": "" } ]
+        }
+      }
+    },
+    {
+      "name": "POST /soap/fare (SOAP 1.1 fare quote)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('SOAP envelope with fare 2109.38 LKR (Car, 12.5 km, peak)', function () {",
+              "  var body = pm.response.text();",
+              "  pm.expect(body).to.include('Envelope');",
+              "  pm.expect(body).to.include('FareQuoteResponse');",
+              "  pm.expect(body).to.match(/<totalFareLkr>2109\\.38<\\/totalFareLkr>/);",
+              "  pm.expect(body).to.match(/<currency>LKR<\\/currency>/);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "text/xml; charset=UTF-8" },
+          { "key": "SOAPAction", "value": "GetFareQuote" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:tns=\"http://cabservice.com/soap/fare\">\n  <soapenv:Body>\n    <tns:FareQuoteRequest>\n      <vehicleType>Car</vehicleType>\n      <distanceKm>12.5</distanceKm>\n      <peak>true</peak>\n    </tns:FareQuoteRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+          "options": { "raw": { "language": "xml" } }
+        },
+        "url": { "raw": "{{baseUrl}}/soap/fare", "host": ["{{baseUrl}}"], "path": ["soap", "fare"] }
+      }
+    }
+  ]
+}
